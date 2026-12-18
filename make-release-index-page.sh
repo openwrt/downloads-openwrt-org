@@ -22,8 +22,6 @@ TAG_LIST="$(get_all_tags)"
 
 REPO_ROOT="${REPO_ROOT:-/home/mirror/downloads/releases}"
 
-# same stylesheet dir-index.cgi embeds into the directory pages
-STYLE_CSS="$(cat "$(dirname "$0")/style.css")"
 HISTORIC_VERSIONS="0.9 7.06 7.07 7.09 8.09 8.09.1 8.09.2 10.03 10.03.1 12.09 14.07 15.05 15.05.1"
 
 # releases moved to object storage, same file dir-index.cgi reads for /releases/
@@ -95,27 +93,27 @@ for tuple in $HISTORIC_VERSIONS $TAG_LIST; do
 	;;
 	0.9)
 		name="Whiterussian $version"
-		link="/whiterussian/$version/"
+		link="whiterussian/$version/"
 	;;
 	[78].*)
 		name="Kamikaze $version"
-		link="/kamikaze/$version/"
+		link="kamikaze/$version/"
 	;;
 	10.*)
 		name="Backfire $version"
-		link="/backfire/$version/"
+		link="backfire/$version/"
 	;;
 	12.*)
 		name="Attitude Adjustment $version"
-		link="/attitude_adjustment/$version/"
+		link="attitude_adjustment/$version/"
 	;;
 	14.*)
 		name="Barrier Breaker $version"
-		link="/barrier_breaker/$version/"
+		link="barrier_breaker/$version/"
 	;;
 	15.*)
 		name="Chaos Calmer $version"
-		link="/chaos_calmer/$version/"
+		link="chaos_calmer/$version/"
 	;;
 	*)
 		# skip tags without a release on the server or in the archive
@@ -125,112 +123,102 @@ for tuple in $HISTORIC_VERSIONS $TAG_LIST; do
 		17.*) name="LEDE $version" ;;
 		*) name="OpenWrt $version" ;;
 		esac
-		link="/releases/$version/targets/"
+		link="releases/$version/targets/"
 	;;
 	esac
 
-	# relative: everything is served by downloads.openwrt.org (old releases
-	# from object storage via the CDN), archive.openwrt.org is retired
-	archive_list=$'\t\t<li><a href="'"${link#/}"'">'"$name"'</a></li>'$'\n'"$archive_list"
+	case "$version" in
+	0.9|[78].*|1[0245].*) series="Legacy Codename Releases" ;;
+	*) series="${name% *} ${version%.*}" ;;	# "OpenWrt 23.05"
+	esac
+
+	# newest first, as "series|name|link" lines. Links are relative:
+	# downloads.openwrt.org serves everything (old releases from object
+	# storage via the CDN), archive.openwrt.org is retired
+	archive_list="$series|$name|$link"$'\n'"$archive_list"
+done
+
+# one collapsible box per series, e.g. "OpenWrt 23.05 (6 releases)"
+archive_html=
+while [ -n "$archive_list" ]; do
+	series="${archive_list%%|*}"
+	items=
+	count=0
+	while [ -n "$archive_list" ] && [ "${archive_list%%|*}" = "$series" ]; do
+		line="${archive_list%%$'\n'*}"
+		archive_list="${archive_list#*$'\n'}"
+		rest="${line#*|}"
+		items="$items"$'\t\t\t\t<li><a href="'"${rest#*|}"'">'"${rest%%|*}"$'</a></li>\n'
+		count=$((count + 1))
+	done
+	[ "$count" = 1 ] && plural= || plural=s
+	archive_html="$archive_html"$'\t\t<details class="hp-series">\n'
+	archive_html="$archive_html"$'\t\t\t<summary>'"$series"' <span class="hp-series-count">'"$count release$plural"$'</span></summary>\n'
+	archive_html="$archive_html"$'\t\t\t<ul>\n'"$items"$'\t\t\t</ul>\n\t\t</details>\n'
 done
 
 cat <<HEADER
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 3.2//EN">
-<html><head>
-<meta http-equiv="content-type" content="text/html; charset=utf-8">
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenWrt Downloads</title>
-<style type="text/css">
-$STYLE_CSS
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-<h1>OpenWrt Downloads</h1>
-<div>
-	<p>
-		Welcome to the OpenWrt download area. Follow the links below to find the
-		appropriate directory.
-	</p>
-	<hr>
-
+<div class="hp-header">
+	<div class="hp-logo"><img src="logo.svg" width="48" height="58" alt="OpenWrt"></div>
+	<div>
+		<h1>OpenWrt Downloads</h1>
+		<p class="hp-subtitle">Firmware images, SDKs and toolchains for every supported device.</p>
+	</div>
+</div>
+<hr>
+<div class="hp-cards">
+	<div class="hp-card hp-card-primary">
+		<div class="hp-card-badge">Stable</div>
+		<h2><a href="releases/${stable_version}/targets/">OpenWrt ${stable_version}</a></h2>
+		<p>The current recommended release for all users.<br>Released: ${stable_date}</p>
+		<a class="hp-btn" href="releases/${stable_version}/targets/">Download</a>
+	</div>
 HEADER
-
-if [ -n "$stable_version" ]; then
-cat <<STABLE
-	<h2>Stable Release</h2>
-	<p>
-		The current stable OpenWrt ${stable_base} release is linked below. It is adviced
-		to use the latest available release if possible.
-	</p>
-	<ul>
-		<li>
-			<strong><a href="releases/${stable_version}/targets/">OpenWrt ${stable_version}</a></strong><br>
-			<small>Released: ${stable_date}</small><br /><br />
-		</li>
-	</ul>
-	<hr>
-
-STABLE
-fi
 
 if [ -n "$upcoming_version" ]; then
 cat <<UPCOMING
-	<h3>Upcoming Stable Release</h3>
-	<p>
-		OpenWrt ${upcoming_base} will be the successor of the ${stable_base} series. It is currently in the
-		release candidate phase and will replace the current stable release once finalized.
-	</p>
-	<ul>
-		<li>
-			<strong><a href="releases/${upcoming_version}/targets/">OpenWrt ${upcoming_version}</a></strong><br>
-			<small>Released: ${upcoming_date}</small><br/><br/>
-		</li>
-	</ul>
-	<hr>
-
+	<div class="hp-card hp-card-upcoming">
+		<div class="hp-card-badge">Upcoming</div>
+		<h2><a href="releases/${upcoming_version}/targets/">OpenWrt ${upcoming_version}</a></h2>
+		<p>Release candidate &mdash; ${upcoming_base} will succeed ${stable_base}.<br>Released: ${upcoming_date}</p>
+		<a class="hp-btn hp-btn-secondary" href="releases/${upcoming_version}/targets/">Download RC</a>
+	</div>
 UPCOMING
 
 # NB: show either upcoming or oldstable, this is done to mimic historic behavior
 elif [ -n "$oldstable_version" ]; then
 cat <<OLDSTABLE
-	<h3>Old Stable Release</h3>
-	<p>
-		The OpenWrt ${oldstable_base} release is considered outdated but will still receive
-		limited security and bug fixes for some time.
-	</p>
-	<ul>
-		<li>
-			<strong><a href="releases/${oldstable_version}/targets/">OpenWrt ${oldstable_version}</a></strong><br>
-			<small>Released: ${oldstable_date}</small><br /><br />
-		</li>
-	</ul>
-	<hr>
-
+	<div class="hp-card">
+		<div class="hp-card-badge">Old Stable</div>
+		<h2><a href="releases/${oldstable_version}/targets/">OpenWrt ${oldstable_version}</a></h2>
+		<p>Outdated, but still receives limited security and bug fixes for some time.<br>Released: ${oldstable_date}</p>
+		<a class="hp-btn hp-btn-secondary" href="releases/${oldstable_version}/targets/">Download</a>
+	</div>
 OLDSTABLE
 fi
 
 cat <<FOOTER
-	<h3>Development Snapshots</h3>
-	<p>
-		Development snapshots are automatic unattended daily builds of the current
-		OpenWrt development master branch. Bear in mind that these images are generally
-		not tested, use them at your own risk.
-	</p>
-	<ul>
-		<li><a href="snapshots/targets/">Snapshot download</a></li>
-	</ul>
-	<hr>
-
-	<h3>Release Archive</h3>
-	<p>
-		The releases linked below are mostly for historic interest - they're generally
-		out of date and no longer maintained.
-	</p>
-	<ul>
-$archive_list
-	</ul>
+	<div class="hp-card">
+		<div class="hp-card-badge">Development</div>
+		<h2><a href="snapshots/targets/">Snapshots</a></h2>
+		<p>Automated daily builds from the development master branch. Not tested, use them at your own risk.</p>
+		<a class="hp-btn hp-btn-secondary" href="snapshots/targets/">Browse snapshots</a>
+	</div>
 </div>
-
+<div class="hp-section">
+	<h3>Release Archive</h3>
+	<p>Older releases &mdash; generally out of date and no longer maintained.</p>
+	<div class="hp-archive">
+$archive_html	</div>
+</div>
+<footer>Open Source Downloads supported by <a href="https://www.fastly.com/">Fastly CDN</a>.</footer>
 </body></html>
 FOOTER

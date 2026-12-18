@@ -18,19 +18,11 @@
 use strict;
 use warnings;
 
-use Cwd 'abs_path';
 use Fcntl ':mode';
-use File::Basename 'dirname';
 use JSON;
 
-# style.css next to this script is embedded into every page, the same file
-# make-release-index-page.sh uses for the root page
-my $stylecss = '';
-if (open(my $fh, '<', dirname(abs_path($0)) . '/style.css')) {
-  local $/;
-  $stylecss = '<style type="text/css">' . "\n" . <$fh> . "</style>\n";
-  close $fh;
-}
+# /style.css is shared with the root page (make-release-index-page.sh)
+my $stylecss = '<link rel="stylesheet" href="/style.css">' . "\n";
 
 # htmlenc - html-encode the argument
 sub htmlenc {
