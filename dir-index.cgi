@@ -19,6 +19,7 @@ use strict;
 use warnings;
 
 use Fcntl ':mode';
+use Time::Local 'timelocal';
 use JSON;
 
 # /style.css is shared with the root page (make-release-index-page.sh)
@@ -289,6 +290,17 @@ sub getarchived {
   return %archived;
 }
 
+# archivedate - show a YYYY-MM-DD date from .archived like the dates of the
+#   local entries ("Tue Mar  3 00:00:00 2026"), at midnight; anything else as is
+sub archivedate {
+  my $date = shift;
+  if ($date =~ m!^(\d{4})-(\d{2})-(\d{2})$!) {
+    my $t = eval { timelocal(0, 0, 0, $3, $2 - 1, $1) };
+    return scalar localtime $t if defined $t;
+  }
+  return $date;
+}
+
 # printdirectory - print any directory in a pleasing format
 #   This substantially copies the format used by downloads.lede-project.org in early 2017
 sub printdirectory {
@@ -311,7 +323,7 @@ sub printdirectory {
         htmlenc($basename),
         htmlenc($basename);
       printf '<td class="s">-</td>';
-      printf '<td class="d">%s</td>', htmlenc($archived->{$basename});
+      printf '<td class="d">%s</td>', htmlenc(archivedate($archived->{$basename}));
       print "</tr>\n";
       next;
     }
