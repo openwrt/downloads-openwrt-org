@@ -16,6 +16,9 @@ get_release_date() {
 TAG_LIST="$(get_all_tags)"
 
 REPO_ROOT="${REPO_ROOT:-/home/mirror/downloads/releases}"
+
+# same stylesheet dir-index.cgi embeds into the directory pages
+STYLE_CSS="$(cat "$(dirname "$0")/style.css")"
 HISTORIC_VERSIONS="0.9 7.06 7.07 7.09 8.09 8.09.1 8.09.2 10.03 10.03.1 12.09 14.07 15.05 15.05.1"
 
 # releases moved to object storage, same file dir-index.cgi reads for /releases/
@@ -133,74 +136,7 @@ cat <<HEADER
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenWrt Downloads</title>
 <style type="text/css">
-  html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-  }
-  body {
-    color: #333;
-    padding: 2em 1em;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    width: 90%;
-    max-width: 1100px;
-    margin: auto;
-    font-size: 14px;
-    -webkit-text-size-adjust: 100%;
-    background-color: #f5f8fa;
-  }
-  h1 {
-    font-size: 17px;
-    line-height: 1.4em;
-    color: #002843;
-  }
-  h2 {
-    font-size: 15px;
-    line-height: 1em;
-    color: #002843;
-  }
-  h3 {
-    font-size: 14px;
-    line-height: 1em;
-    color: #002843;
-  }
-  hr {
-    border: none;
-    border-top: solid 3px #002843;
-  }
-  a:link, a:visited {
-    color: #00ace2;
-    font-weight: bold;
-    text-decoration: none;
-  }
-  a:hover, a:active, a:focus {
-    color: #002843;
-    text-decoration: underline;
-  }
-  @media (max-width: 800px) {
-    body {
-      width: 100%;
-      padding: 1em 0.5em;
-    }
-  }
-  @media (prefers-color-scheme: dark) {
-    body {
-      background: #1a1a2e;
-      color: #ccc;
-    }
-    h1, h2, h3 {
-      color: #e0e0e0;
-    }
-    hr {
-      border-top-color: #4dc9f6;
-    }
-    a:link, a:visited {
-      color: #4dc9f6;
-    }
-    a:hover, a:active, a:focus {
-      color: #9ee5ff;
-    }
-  }
+$STYLE_CSS
 </style>
 </head>
 

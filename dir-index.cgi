@@ -18,178 +18,19 @@
 use strict;
 use warnings;
 
+use Cwd 'abs_path';
 use Fcntl ':mode';
+use File::Basename 'dirname';
 use JSON;
 
-my $stylecss = <<'EOT';
-  <style type="text/css">
-  html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-  }
-  body {
-    color: #333;
-    padding: 2em 1em;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    width: 90%;
-    max-width: 1100px;
-    margin: auto;
-    font-size: 14px;
-    -webkit-text-size-adjust: 100%;
-    background-color: #f5f8fa;
-  }
-  h1 {
-    font-size: 17px;
-    line-height: 1.4em;
-    color: #002843;
-  }
-  h2 {
-    font-size: 15px;
-    line-height: 1em;
-    color: #002843;
-  }
-  hr {
-    border: none;
-    border-top: solid 3px #002843;
-  }
-  table {
-    width: 100%;
-    table-layout: fixed;
-    box-shadow: 0 0 0.5em rgba(0,40,67,0.15);
-    margin: 0;
-    border: none !important;
-    margin-bottom: 2em;
-    border-collapse: collapse;
-    border-spacing: 0;
-  }
-  th {
-    background: #002843;
-    font-size: 14px;
-    line-height: 24px;
-    border: none;
-    text-align: left;
-    color: #fff;
-  }
-  tr:nth-child(even) {
-    background: #f8fbfd;
-  }
-  tr:nth-child(odd) {
-    background: #fff;
-  }
-  tr:hover {
-    background: #e8f4fa;
-  }
-  th, td {
-    height: 20px;
-    vertical-align: middle;
-    white-space: nowrap;
-    padding: 0.2em 0.5em;
-    border: 1px solid #dde;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  a:link, a:visited {
-    color: #00ace2;
-    font-weight: bold;
-    text-decoration: none;
-  }
-  a:hover, a:active, a:focus {
-    color: #002843;
-    text-decoration: underline;
-  }
-  .n {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .s {
-    text-align: right;
-    width: 100px;
-  }
-  .d {
-    text-align: center;
-    width: 190px;
-  }
-  .sh {
-    font-family: monospace;
-    font-size: 12px;
-    width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  footer {
-    font-size: 80%;
-    text-align: right;
-    margin: 1em 0;
-    color: #666;
-  }
-  footer a {
-    color: #00ace2;
-    font-weight: normal;
-  }
-  @media (max-width: 800px) {
-    body {
-      width: 100%;
-      padding: 1em 0.5em;
-    }
-    .d {
-      display: none;
-    }
-    .sh {
-      width: 80px;
-      font-size: 11px;
-    }
-    .s {
-      width: 70px;
-    }
-  }
-  @media (max-width: 500px) {
-    .s {
-      display: none;
-    }
-    .sh {
-      width: 60px;
-    }
-  }
-  @media (prefers-color-scheme: dark) {
-    body {
-      background: #1a1a2e;
-      color: #ccc;
-    }
-    h1, h2 {
-      color: #e0e0e0;
-    }
-    hr {
-      border-top-color: #4dc9f6;
-    }
-    table {
-      box-shadow: 0 0 0.5em rgba(0,0,0,0.4);
-    }
-    th {
-      background: #252545;
-      color: #e0e0e0;
-    }
-    tr:nth-child(even) {
-      background: #1e1e38;
-    }
-    tr:nth-child(odd) {
-      background: #1a1a2e;
-    }
-    tr:hover {
-      background: #252545;
-    }
-    th, td {
-      border-color: #333;
-    }
-    a:link, a:visited {
-      color: #4dc9f6;
-    }
-    a:hover, a:active, a:focus {
-      color: #9ee5ff;
-    }
-  }
-  </style>
-EOT
+# style.css next to this script is embedded into every page, the same file
+# make-release-index-page.sh uses for the root page
+my $stylecss = '';
+if (open(my $fh, '<', dirname(abs_path($0)) . '/style.css')) {
+  local $/;
+  $stylecss = '<style type="text/css">' . "\n" . <$fh> . "</style>\n";
+  close $fh;
+}
 
 # htmlenc - html-encode the argument
 sub htmlenc {
