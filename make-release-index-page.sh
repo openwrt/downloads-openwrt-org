@@ -2,15 +2,20 @@
 
 set -e
 
+# One request for all tags and their dates: the per-tag pages fail (HTTP 502)
+# for some tags on git.openwrt.org, the tag list has every tag's date too.
+REFS_PAGE="$(curl -sf --retry 3 --retry-delay 2 "https://git.openwrt.org/openwrt/openwrt/refs/tags")"
+
 get_all_tags() {
-	curl -s "https://git.openwrt.org/openwrt/openwrt/refs/tags" | \
+	printf '%s\n' "$REFS_PAGE" | \
 		sed -rne "s#^.*<a href='[^']+'>v([0-9.rc-]+)</a>.*\$#\1#p" | \
 		sort --version-sort
 }
 
 get_release_date() {
-	curl -s "https://git.openwrt.org/openwrt/openwrt/tag/?h=v$1" | \
-		sed -rne 's#^<tr><td>tag date</td><td>([0-9]{4}-[0-9]{2}-[0-9]{2}).+</td></tr>$#\1#p'
+	printf '%s\n' "$REFS_PAGE" | \
+		sed -rne "s#^.*>v${1//./\\.}</a>.*title='([0-9]{4}-[0-9]{2}-[0-9]{2}) .*\$#\1#p" | \
+		head -n 1
 }
 
 TAG_LIST="$(get_all_tags)"
