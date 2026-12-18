@@ -35,7 +35,8 @@ hr {
 }
 table {
   width: 100%;
-  table-layout: fixed;
+  /* auto: size and date columns adapt to their widest entry */
+  table-layout: auto;
   box-shadow: 0 0 0.5em rgba(0,40,67,0.15);
   margin: 0;
   border: none !important;
@@ -79,20 +80,28 @@ a:hover, a:active, a:focus {
   text-decoration: underline;
 }
 .n {
+  /* takes the remaining space, long names are cut with an ellipsis */
+  width: 100%;
+  max-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .s {
   text-align: right;
-  width: 100px;
+  width: 1%;
 }
 .d {
   text-align: center;
-  width: 190px;
+  width: 1%;
 }
 .sh {
   font-family: monospace;
   font-size: 12px;
+  width: 1%;
+}
+/* the checksum is cut by its div: auto layout never makes a cell
+   narrower than its content */
+.sh div {
   width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -258,18 +267,17 @@ footer a {
     display: none;
   }
   .sh {
-    width: 80px;
     font-size: 11px;
   }
-  .s {
-    width: 70px;
+  .sh div {
+    width: 80px;
   }
 }
 @media (max-width: 500px) {
   .s {
     display: none;
   }
-  .sh {
+  .sh div {
     width: 60px;
   }
 }

@@ -105,7 +105,7 @@ sub printentry {
     htmlenc($basename),
     htmlenc($imagename),
     $link;
-  printf '<td class="sh" title="%s">%s</td>', $checksum, $checksum;
+  printf '<td class="sh" title="%s"><div>%s</div></td>', $checksum, $checksum;
   printf '<td class="s">%s</td>', $size;
   printf '<td class="d">%s</td>', $date;
   print  "</tr>\n";
