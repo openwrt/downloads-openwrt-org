@@ -6,6 +6,14 @@
 #
 # "targets" - which contain firmware image files, plus a few meta-files (sha256sums, gpg info, image builder, SDK)
 # "Other directories" - contain any set of files.
+#
+# releases/.archived lists releases that were moved off this server (served
+# from object storage via the CDN instead). The /releases/ listing shows them
+# like local directories. One entry per line, with an optional date, "#"
+# starts a comment:
+#
+#   17.01.4 2017-10-18
+#   packages-17.01
 
 use strict;
 use warnings;
@@ -179,6 +187,7 @@ my $stylecss = <<'EOT';
     a:hover, a:active, a:focus {
       color: #9ee5ff;
     }
+  }
   </style>
 EOT
 
@@ -431,12 +440,29 @@ EOT
   print "</body></html>\n";
 }
 
+# getarchived - read the ".archived" file of a directory and return a hash
+#   name => date (or "-") of the directories that are no longer on this server
+sub getarchived {
+  my $filename = shift;
+  my %archived;
+  if (open(my $fh, '<:encoding(UTF-8)', $filename)) {
+    while (my $row = <$fh>) {
+      $row =~ s!#.*!!;
+      if ($row =~ m!^\s*([^\s/]+)/?(?:\s+(\S+))?!) {
+        $archived{$1} = defined($2) ? $2 : '-';
+      }
+    }
+  }
+  return %archived;
+}
+
 # printdirectory - print any directory in a pleasing format
 #   This substantially copies the format used by downloads.lede-project.org in early 2017
 sub printdirectory {
   my $entries = shift;
   my $phys = shift;
   my $virt = shift;
+  my $archived = shift;
 
   printheader($virt);
   print "<table>\n";
@@ -446,6 +472,16 @@ sub printdirectory {
     my ($basename) = $entry =~ m!([^/]+)$!; # /
 
     print "  <tr>";
+
+    if (exists $archived->{$basename}) {      # archived: not on disk, served elsewhere
+      printf '<td class="n"><a href="%s/">%s</a>/</td>',
+        htmlenc($basename),
+        htmlenc($basename);
+      printf '<td class="s">-</td>';
+      printf '<td class="d">%s</td>', htmlenc($archived->{$basename});
+      print "</tr>\n";
+      next;
+    }
 
     my @s = stat $entry;
     my $link = (-l $entry)
@@ -509,9 +545,20 @@ else {
   exit 0;
 }
 
+# add archived releases that are no longer on disk (local ones win)
+my %archived = ($virt eq '/releases/') ? getarchived($phys . '.archived') : ();
+foreach my $name (keys %archived) {
+  if (-e $phys . $name || ($virt . $name) =~ $hidden_re) {
+    delete $archived{$name};
+  }
+  else {
+    push @entries, $phys . $name;
+  }
+}
+
 @entries = sort {
-  my $d1 = !-d $a;
-  my $d2 = !-d $b;
+  my $d1 = !(-d $a || exists $archived{substr $a, length $phys});
+  my $d2 = !(-d $b || exists $archived{substr $b, length $phys});
   return (($d1 <=> $d2) || ($a cmp $b));
 } @entries;
 
@@ -543,5 +590,5 @@ elsif ($virt =~ m!/targets/[^/]+/[^/]+/?$! || # special handling for 'targets' -
   printtargets(\@entries, $phys, $virt)
 }
 else {                                        # otherwise use standard directory display format
-  printdirectory(\@entries, $phys, $virt)
+  printdirectory(\@entries, $phys, $virt, \%archived)
 }
