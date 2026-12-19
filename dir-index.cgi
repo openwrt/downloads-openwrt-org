@@ -6,104 +6,24 @@
 #
 # "targets" - which contain firmware image files, plus a few meta-files (sha256sums, gpg info, image builder, SDK)
 # "Other directories" - contain any set of files.
+#
+# releases/.archived lists releases that were moved off this server (served
+# from object storage via the CDN instead). The /releases/ listing shows them
+# like local directories. One entry per line, with an optional date, "#"
+# starts a comment:
+#
+#   17.01.4 2017-10-18
+#   packages-17.01
 
 use strict;
 use warnings;
 
 use Fcntl ':mode';
+use Time::Local 'timelocal';
 use JSON;
 
-my $stylecss = <<EOT;
-  <style type="text/css">
-  html, body {
-    margin: 0;
-    padding: 0;
-    height: 100%;
-  }
-  body {
-    color: #333;
-    padding-top: 2em;
-    font-family: Helvetica,Arial,sans-serif;
-    width: 90%;
-    min-width: 700px;
-    max-width: 1100px;
-    margin: auto;
-    font-size: 120%;
-    background-color: #ddd;
-  }
-  h1 {
-    font-size: 120%;
-    line-height: 1em;
-  }
-  h2 {
-    font-size: 100%;
-    line-height: 1em;
-  }
-  table {
-    width: 100%;
-    box-shadow: 0 0 0.5em #999;
-    margin: 0;
-    border: none !important;
-    margin-bottom: 2em;
-    border-collapse: collapse;
-    border-spacing: 0;
-  }
-  th {
-    background: #000;
-    background: -webkit-linear-gradient(top, #444, #000);
-    background: -moz-linear-gradient(top, #444, #000);
-    background: -ms-linear-gradient(top, #444, #000);
-    background: -o-linear-gradient(top, #444, #000);
-    background: linear-gradient(top, #444, #000);
-    font-size: 14px;
-    line-height: 24px;
-    border: none;
-    text-align: left;
-    color: #fff;
-  }
-  tr {
-    background: rgba(255, 255, 255, 0.8);
-  }
-  tr:hover {
-    background: rgba(255, 255, 255, 0.6);
-  }
-  p, th, td {
-    font-size: 14px;
-  }
-  th, td {
-    height: 20px;
-    vertical-align: middle;
-    white-space: nowrap;
-    padding: 0.2em 0.5em;
-    border: 1px solid #ccc;
-  }
-  a:link, a:visited {
-    color: #337ab7;
-    font-weight: bold;
-    text-decoration: none;
-  }
-  a:hover, a:active, a:focus {
-    color: #23527c;
-    text-decoration: underline;
-  }
-  .s {
-    text-align: right;
-    width: 15%;
-  }
-  .d {
-    text-align: center;
-    width: 15%;
-  }
-  .sh {
-    font-family: monospace;
-  }
-  footer {
-    font-size: 80%;
-    text-align: right;
-    margin: 1em 0;
-  }
-  </style>
-EOT
+# /style.css is shared with the root page (make-release-index-page.sh)
+my $stylecss = '<link rel="stylesheet" href="/style.css">' . "\n";
 
 # htmlenc - html-encode the argument
 sub htmlenc {
@@ -185,7 +105,7 @@ sub printentry {
     htmlenc($basename),
     htmlenc($imagename),
     $link;
-  printf '<td class="sh">%s</td>', $checksum;
+  printf '<td class="sh" title="%s"><div>%s</div></td>', $checksum, $checksum;
   printf '<td class="s">%s</td>', $size;
   printf '<td class="d">%s</td>', $date;
   print  "</tr>\n";
@@ -354,12 +274,40 @@ EOT
   print "</body></html>\n";
 }
 
+# getarchived - read the ".archived" file of a directory and return a hash
+#   name => date (or "-") of the directories that are no longer on this server
+sub getarchived {
+  my $filename = shift;
+  my %archived;
+  if (open(my $fh, '<:encoding(UTF-8)', $filename)) {
+    while (my $row = <$fh>) {
+      $row =~ s!#.*!!;
+      if ($row =~ m!^\s*([^\s/]+)/?(?:\s+(\S+))?!) {
+        $archived{$1} = defined($2) ? $2 : '-';
+      }
+    }
+  }
+  return %archived;
+}
+
+# archivedate - show a YYYY-MM-DD date from .archived like the dates of the
+#   local entries ("Tue Mar  3 00:00:00 2026"), at midnight; anything else as is
+sub archivedate {
+  my $date = shift;
+  if ($date =~ m!^(\d{4})-(\d{2})-(\d{2})$!) {
+    my $t = eval { timelocal(0, 0, 0, $3, $2 - 1, $1) };
+    return scalar localtime $t if defined $t;
+  }
+  return $date;
+}
+
 # printdirectory - print any directory in a pleasing format
 #   This substantially copies the format used by downloads.lede-project.org in early 2017
 sub printdirectory {
   my $entries = shift;
   my $phys = shift;
   my $virt = shift;
+  my $archived = shift;
 
   printheader($virt);
   print "<table>\n";
@@ -369,6 +317,16 @@ sub printdirectory {
     my ($basename) = $entry =~ m!([^/]+)$!; # /
 
     print "  <tr>";
+
+    if (exists $archived->{$basename}) {      # archived: not on disk, served elsewhere
+      printf '<td class="n"><a href="%s/">%s</a>/</td>',
+        htmlenc($basename),
+        htmlenc($basename);
+      printf '<td class="s">-</td>';
+      printf '<td class="d">%s</td>', htmlenc(archivedate($archived->{$basename}));
+      print "</tr>\n";
+      next;
+    }
 
     my @s = stat $entry;
     my $link = (-l $entry)
@@ -432,9 +390,20 @@ else {
   exit 0;
 }
 
+# add archived releases that are no longer on disk (local ones win)
+my %archived = ($virt eq '/releases/') ? getarchived($phys . '.archived') : ();
+foreach my $name (keys %archived) {
+  if (-e $phys . $name || ($virt . $name) =~ $hidden_re) {
+    delete $archived{$name};
+  }
+  else {
+    push @entries, $phys . $name;
+  }
+}
+
 @entries = sort {
-  my $d1 = !-d $a;
-  my $d2 = !-d $b;
+  my $d1 = !(-d $a || exists $archived{substr $a, length $phys});
+  my $d2 = !(-d $b || exists $archived{substr $b, length $phys});
   return (($d1 <=> $d2) || ($a cmp $b));
 } @entries;
 
@@ -466,5 +435,5 @@ elsif ($virt =~ m!/targets/[^/]+/[^/]+/?$! || # special handling for 'targets' -
   printtargets(\@entries, $phys, $virt)
 }
 else {                                        # otherwise use standard directory display format
-  printdirectory(\@entries, $phys, $virt)
+  printdirectory(\@entries, $phys, $virt, \%archived)
 }
